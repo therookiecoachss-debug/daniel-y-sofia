@@ -136,6 +136,9 @@ fieldset label { display: flex; align-items: center; gap: 12px; min-height: 48px
 fieldset label:has(:checked) { border-color: var(--green); background: #e7ecdf; }
 fieldset input { width: 20px; height: 20px; accent-color: var(--green); }
 .text-btn { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 0; background: none; text-decoration: underline; text-underline-offset: 4px; }
+dl { margin: 18px 0; text-align: left; }
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-bottom: 1px solid #d8d6c8; }
+dd { margin: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; user-select: text; }
 
 @media (max-width: 900px) {
   .title { font-size: 15px; left: auto; right: 16px; transform: none; }
@@ -203,8 +206,8 @@ fieldset input { width: 20px; height: 20px; accent-color: var(--green); }
           <div class="swatches" role="img" aria-label="Paleta: azul, terracota, amarillo, lila y verde agua"><i style="background:#6b8cab"></i><i style="background:#d77d45"></i><i style="background:#e2bd62"></i><i style="background:#ae93bd"></i><i style="background:#65ad9c"></i></div>
           <h2>Regalos</h2>
           <p>Si desean hacernos un presente preferimos recibir un aporte monetario que nos ayude a comenzar esta nueva etapa y construir nuestro hogar juntos.</p>
-          <div class="qr" id="qr" role="img" aria-label="Código QR para pedir los datos de transferencia por WhatsApp"></div>
-          <button class="pill" id="askBank">Pedir datos por WhatsApp</button>
+          <div class="qr" id="qr" role="img" aria-label="Código QR con los datos de transferencia"></div>
+          <button class="pill" id="showBank">Ver datos de transferencia</button>
         </div>
       </section>
     </div>
@@ -267,6 +270,23 @@ fieldset input { width: 20px; height: 20px; accent-color: var(--green); }
   <button class="text-btn" data-close>Cerrar</button>
 </dialog>
 
+<dialog id="bank" aria-labelledby="bankTitle">
+  <h2 id="bankTitle">Datos de transferencia</h2>
+  <p>Gracias por ayudarnos a construir nuestro hogar.</p>
+  <!-- El QR se genera solo a partir de esta lista. -->
+  <dl id="bankData">
+    <div><dt>Nombre</dt><dd>Daniel Alejandro Ortiz Castillo</dd></div>
+    <div><dt>RUT</dt><dd>21.464.355-3</dd></div>
+    <div><dt>Banco</dt><dd>Mercado Pago</dd></div>
+    <div><dt>Tipo de cuenta</dt><dd>Cuenta Vista</dd></div>
+    <div><dt>N.º de cuenta</dt><dd>1016924207</dd></div>
+    <div><dt>Correo</dt><dd>apcastillolooez@gmail.com</dd></div>
+  </dl>
+  <button class="primary" id="copy">COPIAR DATOS</button>
+  <p class="fine" id="copyMsg" role="status"></p>
+  <button class="text-btn" data-close>Cerrar</button>
+</dialog>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous"></script>
 <script src="nombres.js"></script>
 <script>
@@ -290,8 +310,8 @@ const EN = {
   'Paleta: azul, terracota, amarillo, lila y verde agua': 'Palette: blue, terracotta, yellow, lilac and aqua green',
   'Regalos': 'Gifts',
   'Si desean hacernos un presente preferimos recibir un aporte monetario que nos ayude a comenzar esta nueva etapa y construir nuestro hogar juntos.': 'If you wish to give us a gift, we would prefer a monetary contribution to help us start this new chapter and build our home together.',
-  'Código QR para pedir los datos de transferencia por WhatsApp': 'QR code to request the bank transfer details on WhatsApp',
-  'Pedir datos por WhatsApp': 'Ask for details on WhatsApp',
+  'Código QR con los datos de transferencia': 'QR code with the bank transfer details',
+  'Ver datos de transferencia': 'View bank details',
   'Haz clic para abrir la invitación': 'Click to open the invitation',
   '← Portada': '← Cover',
   '← Vista completa': '← Full view',
@@ -329,7 +349,17 @@ const EN = {
   'Hola Daniel y Sofía, soy': 'Hi Daniel and Sofía, this is',
   'y confirmo mi asistencia a su matrimonio del 28 de febrero de 2027.': 'and I confirm I will attend your wedding on February 28, 2027.',
   'y lamentablemente no podré asistir a su matrimonio del 28 de febrero de 2027.': 'and unfortunately I will not be able to attend your wedding on February 28, 2027.',
-  'y quisiera los datos para hacerles un regalo de matrimonio.': 'and I would like the bank details for your wedding gift.',
+  'Datos de transferencia': 'Bank transfer details',
+  'Gracias por ayudarnos a construir nuestro hogar.': 'Thank you for helping us build our home.',
+  'Nombre': 'Name',
+  'RUT': 'RUT (Chilean ID)',
+  'Banco': 'Bank',
+  'Tipo de cuenta': 'Account type',
+  'N.º de cuenta': 'Account number',
+  'Correo': 'Email',
+  'COPIAR DATOS': 'COPY DETAILS',
+  'Datos copiados.': 'Details copied.',
+  'No se pudo copiar. Mantén presionado cada dato para copiarlo.': 'Could not copy. Press and hold each item to copy it.',
 };
 let lang = 'es';
 const t = s => lang === 'en' ? EN[s] ?? s : s;
@@ -518,20 +548,23 @@ gate.showModal();
 
 /* ---------- Asistencia y transferencia ---------- */
 $('confirm').onclick = () => $('rsvp').showModal();
-// los datos bancarios no están en la página: se entregan solo por WhatsApp a quien los pida
-const chat = text => `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`;
-$('askBank').onclick = () => window.open(chat(`${t('Hola Daniel y Sofía, soy')} ${guest} ${t('y quisiera los datos para hacerles un regalo de matrimonio.')}`), '_blank', 'noopener');
+$('showBank').onclick = () => $('bank').showModal();
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('rsvpForm').onsubmit = e => {
   e.preventDefault();
   const text = `${t('Hola Daniel y Sofía, soy')} ${guest} ${t(new FormData(e.target).get('asiste'))}`;
-  window.open(chat(text), '_blank', 'noopener');
+  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   $('rsvpMsg').textContent = t('Último paso: presiona enviar en WhatsApp para que recibamos tu respuesta.');
+};
+const bankText = [...document.querySelectorAll('#bankData div')].map(d => `${d.children[0].textContent}: ${d.children[1].textContent}`).join('\n');
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(bankText); $('copyMsg').textContent = t('Datos copiados.'); }
+  catch { $('copyMsg').textContent = t('No se pudo copiar. Mantén presionado cada dato para copiarlo.'); }
 };
 if (window.qrcode) {
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   const qr = qrcode(0, 'L');
-  qr.addData(chat('Hola Daniel y Sofía, quisiera los datos para hacerles un regalo de matrimonio.'));
+  qr.addData(bankText);
   qr.make();
   $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 2 });
 } else $('qr').hidden = true;
